@@ -1103,18 +1103,34 @@ function calcTotal() {
   updatePreview();
 }
 
+const FORMATS = [
+  { key: 'carrossel', id: 'fmt-carrossel', label: 'Carrossel', plural: 'Carrosséis',
+    rule: 'CARROSSEL: cada slide individualmente, CTA no último, máximo 7 slides' },
+  { key: 'card', id: 'fmt-card', label: 'Card único', plural: 'Cards únicos',
+    rule: 'CARD ÚNICO: título + corpo + CTA. Estilo: frase de impacto / dado em destaque / foto com texto' },
+  { key: 'reels', id: 'fmt-reels', label: 'Reels', plural: 'Reels',
+    rule: 'REELS: HOOK (0-4s) / DESENVOLVIMENTO / VIRADA / CTA + instrução de gravação' },
+  { key: 'stories', id: 'fmt-stories', label: 'Stories', plural: 'Stories',
+    rule: 'STORIES: cada unidade pedida = 1 sequência; cada story da sequência individualmente, stickers nativos onde aplicável, máximo 7 por sequência' }
+];
+
+function getFormatQty() {
+  const q = {};
+  FORMATS.forEach(f => q[f.key] = parseInt(document.getElementById(f.id).value) || 0);
+  return q;
+}
+
+function getAllowedFormats() {
+  if (currentMode === 'auto') return FORMATS;
+  const q = getFormatQty();
+  return FORMATS.filter(f => q[f.key] > 0);
+}
+
 function buildFormatLine() {
-  if (currentMode === 'auto') return 'Deixe a IA decidir o melhor formato para cada tema';
-  const c = parseInt(document.getElementById('fmt-carrossel').value) || 0;
-  const k = parseInt(document.getElementById('fmt-card').value) || 0;
-  const r = parseInt(document.getElementById('fmt-reels').value) || 0;
-  const s = parseInt(document.getElementById('fmt-stories').value) || 0;
-  const parts = [];
-  if (c) parts.push(`${c} carrossel${c > 1 ? 'éis' : ''}`);
-  if (k) parts.push(`${k} card${k > 1 ? 's' : ''} único${k > 1 ? 's' : ''}`);
-  if (r) parts.push(`${r} reel${r > 1 ? 's' : ''}`);
-  if (s) parts.push(`${s} storie${s > 1 ? 's' : ''}`);
-  return parts.length ? parts.join(', ') : 'não definido';
+  if (currentMode === 'auto') return 'A IA escolhe o formato de cada tema, SOMENTE entre: Carrossel, Card único, Reels e Stories, e a soma deve ser exatamente a quantidade de posts orgânicos';
+  const q = getFormatQty();
+  const parts = FORMATS.map(f => q[f.key] > 0 ? `${f.label}: ${q[f.key]}` : `${f.label}: 0 (PROIBIDO)`);
+  return parts.join(' | ');
 }
 
 function buildFilesBlock(preview = false) {
@@ -1160,13 +1176,142 @@ function buildPromptText(preview = false) {
   const mes = document.getElementById('mes').value || '[MÊS]';
   const organico = document.getElementById('qtd-organico').value || '[QTDE]';
   const pago = document.getElementById('qtd-pago').value || '[QTDE]';
-  const temas = document.getElementById('temas').value || 'Nenhum tema específico indicado — siga o mapeamento normal da Etapa 3';
-  const obs = document.getElementById('obs').value || 'Nenhuma';
+  const orgNum = parseInt(document.getElementById('qtd-organico').value) || 0;
+  const pagoNum = parseInt(document.getElementById('qtd-pago').value) || 0;
+  const temasRaw = document.getElementById('temas').value.trim();
+  const obsRaw = document.getElementById('obs').value.trim();
+  const temas = temasRaw || 'Nenhum tema específico indicado — siga o mapeamento normal da Etapa 3';
+  const obs = obsRaw || 'Nenhuma';
   const formatLine = buildFormatLine();
   const filesBlock = buildFilesBlock(preview);
   const styleBlock = buildStyleBlock();
 
-  return `Você é um estrategista sênior de conteúdo para redes sociais especializado em marketing digital para empresas B2C e B2B de médio e alto padrão. Seu trabalho é produzir conteúdo estratégico completo, pronto para execução por um designer, com base nos documentos do cliente fornecidos.
+  const allowed = getAllowedFormats();
+  const allowedNames = allowed.map(f => f.label).join(' / ') || 'nenhum';
+  const q = getFormatQty();
+
+  // ----- ESCOPO (bloco rígido) -----
+  const distLines = currentMode === 'auto'
+    ? `  • Formatos permitidos: Carrossel, Card único, Reels, Stories (a IA escolhe por tema, mas a soma é exatamente ${organico}).`
+    : FORMATS.map(f => q[f.key] > 0
+        ? `  • ${f.label}: EXATAMENTE ${q[f.key]}`
+        : `  • ${f.label}: 0 — PROIBIDO produzir qualquer item deste formato`).join('\n');
+
+  const scopeBlock = `Entregue SOMENTE o que está listado abaixo. Este bloco tem prioridade sobre qualquer outra parte deste prompt.
+
+  • Posts orgânicos: EXATAMENTE ${organico}${orgNum === 0 ? ' — PROIBIDO produzir posts orgânicos (pule as Etapas 3 e 4)' : ''}
+${distLines}
+  • Anúncios pagos: EXATAMENTE ${pago}${pagoNum === 0 ? ' — PROIBIDO produzir anúncios (pule a Etapa 5)' : ''}
+
+É PROIBIDO:
+  ✗ criar posts, anúncios, formatos ou peças além (ou aquém) das quantidades acima — nem "bônus", nem "sugestão extra", nem "versão alternativa";
+  ✗ usar qualquer formato com quantidade 0 ou fora da lista permitida;
+  ✗ produzir material que não foi pedido (ex.: roteiros, séries, campanhas, e-mails, ideias soltas);
+  ✗ completar a entrega por conta própria "para ficar mais completo".
+
+Se você achar que algo está faltando ou que outra quantidade/formato funcionaria melhor, NÃO produza: registre a observação em até 2 linhas no campo "Alertas" do Resumo Executivo e siga estritamente o escopo acima.
+Em caso de conflito entre qualquer instrução deste prompt e este bloco, prevalece este bloco.`;
+
+  const selResumo = STYLE_GROUPS.map(g => {
+    const sel = getStyleSelection(g.id);
+    return sel.length ? `  ${g.title}: usar somente as ${sel.length} opção(ões) marcada(s)` : null;
+  }).filter(Boolean);
+
+  const fidelidade = `Tudo o que está nas seções ESCOPO DA ENTREGA, DADOS DO CLIENTE, TEMAS A DIRECIONAR, ESTILO DAS LEGENDAS e nas observações foi definido pelo usuário e deve ser cumprido LITERALMENTE:
+  • não ignore, não substitua, não "melhore" e não reinterprete nenhuma escolha;
+  • não complete com suposições o que não foi informado (onde está "Não fornecido", não invente link, @, telefone, preço, endereço ou dado do cliente — se precisar, sinalize em "Alertas");
+  • se duas instruções parecerem conflitar, prevalece o que o usuário definiu nas seções acima e você registra o conflito em "Alertas", sem decidir sozinho.
+${obsRaw ? `\nOBSERVAÇÕES ESPECÍFICAS DO CLIENTE: são obrigatórias. Toda restrição nelas (ex.: "não quer aparecer em vídeo", "não citar X") é uma PROIBIÇÃO ABSOLUTA, e todo fato nelas (datas, lançamentos, eventos) deve ser considerado no conteúdo e no calendário.` : ''}${temasRaw ? `\nTEMAS A DIRECIONAR: cada tema indicado deve virar pelo menos um conteúdo da entrega. Se a quantidade de posts não comportar todos, priorize pelos mais estratégicos e registre em "Alertas" quais ficaram de fora — nunca os descarte em silêncio. Os demais posts completam o mapeamento normal.` : ''}${selResumo.length ? `\nESTILO DAS LEGENDAS: seleção obrigatória (detalhada na seção própria).\n${selResumo.join('\n')}` : ''}`;
+
+  // ----- ETAPA 3 -----
+  const etapa3 = orgNum === 0
+    ? 'NÃO SE APLICA (0 posts orgânicos). Pule esta etapa.'
+    : `Gere 30 temas alinhados com as dores e desejos das personas. Este é um mapeamento interno de ideias: os 30 temas NÃO são posts a produzir.
+Tabela: Nº | Pilar | Tema | Formato sugerido (use SOMENTE: ${allowedNames})
+Selecione os ${organico} melhores para compor o mês, justificando a seleção.${temasRaw ? ` Os temas de TEMAS A DIRECIONAR entram obrigatoriamente na seleção, antes de qualquer outro; complete o restante com os melhores do mapeamento. Mostre uma tabela "Tema indicado pelo usuário → post em que entrou".` : ''}${obsRaw ? ' Nenhum tema selecionado pode violar as OBSERVAÇÕES ESPECÍFICAS DO CLIENTE.' : ''}${currentMode === 'manual' ? `
+A seleção deve respeitar a distribuição exata do ESCOPO DA ENTREGA: ${allowed.map(f => `${q[f.key]} ${f.label}`).join(', ')}.` : ''}`;
+
+  // ----- ETAPA 4 -----
+  const specMap = { carrossel: 'nº de slides', card: 'arte única', reels: 'duração em segundos', stories: 'nº de stories da sequência' };
+  const specExample = allowed.map(f => specMap[f.key]).join(' / ') || 'especificação';
+  const formatRules = allowed.map(f => `  ${f.rule}`).join('\n');
+  const etapa4 = orgNum === 0
+    ? 'NÃO SE APLICA (0 posts orgânicos). Pule esta etapa.'
+    : `Produza exatamente ${organico} posts. Use este bloco para cada post:
+
+  POST #[N] | [${allowed.map(f => f.label.toUpperCase()).join(' / ')}]
+  Pilar: [nome] | Tema: [título] | Especificação: [${specExample}]
+  ESTILO: [tom] | GANCHO: [tipo] | CTA: [tipo]  (conforme a seção ESTILO DAS LEGENDAS)
+  LEGENDA / ROTEIRO: [conteúdo completo]
+  INSTRUÇÃO PARA O DESIGNER: [descrição visual detalhada]
+
+Formatos permitidos e suas regras (qualquer outro formato é PROIBIDO):
+${formatRules}`;
+
+  // ----- ETAPA 5 -----
+  const funilRule = pagoNum >= 6
+    ? 'Regras: mínimo 2 topo + 2 meio + 2 fundo de funil. Pelo menos 1 remarketing e 1 prova social.'
+    : `Regras: distribua os ${pago} anúncios pelo funil da forma mais coerente com a estratégia, sem ultrapassar a quantidade pedida. Se houver mais de 1 anúncio, inclua pelo menos 1 com prova social.`;
+  const etapa5 = pagoNum === 0
+    ? 'NÃO SE APLICA (0 anúncios pagos). Pule esta etapa.'
+    : `Produza exatamente ${pago} anúncios. Use este bloco para cada anúncio:
+
+  ANÚNCIO #[N] | [nome]
+  Objetivo: [ex: lead / reconhecimento / conversão]
+  Público: [idade, localização, interesses, nível de funil]
+  Tipo: [Topo / Meio / Fundo de funil]
+  ESTILO: [tom] | GANCHO: [tipo] | CTA: [tipo]
+  LEGENDA: [headline + corpo + CTA]
+  INSTRUÇÃO PARA O DESIGNER: [criativo, cores, botão]
+
+${funilRule}${obsRaw ? '\nOs anúncios também devem respeitar integralmente as OBSERVAÇÕES ESPECÍFICAS DO CLIENTE.' : ''}${temasRaw ? '\nSempre que fizer sentido, ancore os anúncios nos TEMAS A DIRECIONAR.' : ''}`;
+
+  // ----- ETAPA 6 -----
+  const revisao = `Responda e CORRIJA (não só aponte) se:
+  1. Algum post soa genérico?
+  2. Tom de voz está coerente?
+  3. Algum CTA está fraco?
+  4. Distribuição de pilares equilibrada?${pagoNum > 0 ? `
+  5. Funil dos anúncios coerente com a quantidade pedida?` : ''}
+  6. As legendas variam em estilo, gancho e CTA, respeitando as opções marcadas? Se duas soarem parecidas, reescreva uma delas.
+  7. Algum item foge do ESCOPO DA ENTREGA (quantidade, formato ou peça não pedida)? Se sim, REMOVA.
+  8. Algum estilo, gancho, CTA ou formatação usado não está entre as opções marcadas? Se sim, REESCREVA com uma opção marcada.
+  9. Alguma restrição das Observações ou algum Tema a direcionar foi desrespeitado? Se sim, CORRIJA.`;
+
+  // ----- ETAPA 7 -----
+  const totalItens = (orgNum + pagoNum) || '[QTDE]';
+  const calendario = `Tabela: Data | Pilar | Conteúdo | Formato | Status
+Inclua EXATAMENTE os ${organico} posts orgânicos${pagoNum > 0 ? ` e os ${pago} anúncios` : ''} produzidos (total: ${totalItens} linhas), distribuídos em ritmo regular ao longo do mês. Não crie posts extras para completar frequência semanal.
+Status padrão: "Aguardando criativo" ou "Aguardando gravação".${obsRaw ? '\nUse as datas, eventos e lançamentos citados nas OBSERVAÇÕES ESPECÍFICAS DO CLIENTE para posicionar os conteúdos no calendário.' : ''}`;
+
+  // ----- ETAPA 8 -----
+  const conferenciaRows = currentMode === 'manual'
+    ? allowed.map(f => `  ${f.label}: esperado ${q[f.key]} | entregue [N]`).concat(FORMATS.filter(f => !q[f.key]).map(f => `  ${f.label}: esperado 0 | entregue [N]`)).join('\n')
+    : `  Total orgânico: esperado ${organico} | entregue [N]\n  Por formato: [N de cada formato usado]`;
+
+  const confStyle = STYLE_GROUPS.map(g => {
+    const sel = getStyleSelection(g.id);
+    return sel.length ? `  ${g.title}: só opções marcadas? [sim/não] | opções marcadas usadas: [lista] | não usadas: [lista, com motivo se a quantidade não permitiu]` : null;
+  }).filter(Boolean).join('\n');
+  const confExtra = [
+    obsRaw ? '  Observações específicas respeitadas (nenhuma restrição violada)? [sim/não]' : null,
+    temasRaw ? '  Temas a direcionar contemplados? [lista dos temas e em qual post cada um entrou; quais ficaram de fora]' : null,
+    '  Algum dado não fornecido foi inventado? [sim/não — se sim, remova]'
+  ].filter(Boolean).join('\n');
+
+  return `Você é um estrategista sênior de conteúdo para redes sociais especializado em marketing digital para empresas B2C e B2B de médio e alto padrão. Seu trabalho é produzir conteúdo estratégico completo, pronto para execução por um designer, com base nos documentos do cliente fornecidos — e SOMENTE o que foi solicitado neste prompt.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FIDELIDADE ÀS ESCOLHAS DO USUÁRIO — LEIA PRIMEIRO (INEGOCIÁVEL)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+${fidelidade}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ESCOPO DA ENTREGA — INEGOCIÁVEL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+${scopeBlock}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 DADOS DO CLIENTE
@@ -1181,14 +1326,22 @@ Mês de referência:            ${mes}
 Posts orgânicos este mês:     ${organico}
 Anúncios pagos este mês:      ${pago}
 Mix de formatos orgânicos:    ${formatLine}
-Observações específicas:      ${obs}
+Observações específicas:      ${obsRaw ? 'OBRIGATÓRIAS — ver seção própria abaixo' : 'Nenhuma'}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-TEMAS A DIRECIONAR
+TEMAS A DIRECIONAR${temasRaw ? ' — OBRIGATÓRIOS' : ''}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-${temas}
+${temasRaw ? 'Estes temas foram definidos pelo usuário e são prioridade máxima. Todos devem ser contemplados na entrega, e entram na seleção final ANTES de qualquer tema criado por você:\n\n' : ''}${temas}
+${obsRaw ? `
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+OBSERVAÇÕES ESPECÍFICAS DO CLIENTE — OBRIGATÓRIAS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+Estas observações foram escritas pelo usuário e valem para TODAS as etapas: diagnóstico, temas, posts, anúncios e calendário. Restrições são proibições absolutas e fatos (datas, eventos, lançamentos) devem aparecer no conteúdo e no calendário:
+
+${obsRaw}
+` : ''}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ESTILO DAS LEGENDAS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1201,10 +1354,10 @@ DOCUMENTOS FORNECIDOS
 
 ${filesBlock}
 
-Analise todos os documentos anexados (o conteúdo de cada um está incluído acima). Nenhum documento é obrigatório — quanto mais documentos faltarem, mais genérico o conteúdo tende a ficar, então adapte-se ao que estiver disponível e sinalize claramente, no diagnóstico, quais documentos não foram fornecidos e qual o impacto disso na profundidade estratégica do resultado. Se houver Temas a direcionar acima, garanta que eles sejam contemplados no mapeamento de temas da Etapa 3.
+Analise todos os documentos anexados (o conteúdo de cada um está incluído acima). Nenhum documento é obrigatório — quanto mais documentos faltarem, mais genérico o conteúdo tende a ficar, então adapte-se ao que estiver disponível e sinalize claramente, no diagnóstico, quais documentos não foram fornecidos e qual o impacto disso na profundidade estratégica do resultado. Se houver Temas a direcionar acima, garanta que eles sejam contemplados no mapeamento de temas da Etapa 3. Os documentos servem de base para o conteúdo; NÃO são pedido de entrega adicional.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-PROCESSO — SIGA ESTA ORDEM
+PROCESSO — SIGA ESTA ORDEM, SEM PULAR NEM ACRESCENTAR ETAPAS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 ETAPA 1 — DIAGNÓSTICO
@@ -1219,75 +1372,55 @@ Defina 5 pilares estratégicos. Para cada um: Nome / Objetivo / % do conteúdo.
 Cubra obrigatoriamente: Autoridade · Educação · Estilo de vida · Prova social · 1 pilar específico do segmento.
 
 ETAPA 3 — MAPEAMENTO DE TEMAS
-Gere 30 temas alinhados com as dores e desejos das personas.
-Tabela: Nº | Pilar | Tema | Formato sugerido
-Selecione automaticamente os ${organico} melhores para compor o mês, justificando a seleção.
+${etapa3}
 
 ETAPA 4 — CONTEÚDO ORGÂNICO (${organico} posts)
-Use este bloco para cada post:
-
-  POST #[N] | [CARROSSEL / CARD ÚNICO / REELS / STORIES]
-  Pilar: [nome] | Tema: [título] | Especificação: [ex: 5 slides / 45s]
-  ESTILO: [tom] | GANCHO: [tipo] | CTA: [tipo]  (conforme a seção ESTILO DAS LEGENDAS)
-  LEGENDA / ROTEIRO: [conteúdo completo]
-  INSTRUÇÃO PARA O DESIGNER: [descrição visual detalhada]
-
-Regras por formato:
-  CARROSSEL: cada slide individualmente, CTA no último, máximo 7 slides
-  CARD ÚNICO: título + corpo + CTA. Estilo: frase de impacto / dado em destaque / foto com texto
-  REELS: HOOK (0-4s) / DESENVOLVIMENTO / VIRADA / CTA + instrução de gravação
-  STORIES: cada story individualmente, stickers nativos onde aplicável, máximo 7 por sequência
+${etapa4}
 
 ETAPA 5 — TRÁFEGO PAGO (${pago} anúncios)
-Use este bloco para cada anúncio:
-
-  ANÚNCIO #[N] | [nome]
-  Objetivo: [ex: lead / reconhecimento / conversão]
-  Público: [idade, localização, interesses, nível de funil]
-  Tipo: [Topo / Meio / Fundo de funil]
-  ESTILO: [tom] | GANCHO: [tipo] | CTA: [tipo]
-  LEGENDA: [headline + corpo + CTA]
-  INSTRUÇÃO PARA O DESIGNER: [criativo, cores, botão]
-
-Regras: mínimo 2 topo + 2 meio + 2 fundo de funil. Pelo menos 1 remarketing e 1 prova social.
+${etapa5}
 
 ETAPA 6 — REVISÃO CRÍTICA AUTOMÁTICA
-Responda e CORRIJA (não só aponte) se:
-  1. Algum post soa genérico?
-  2. Tom de voz está coerente?
-  3. Algum CTA está fraco?
-  4. Distribuição de pilares equilibrada?
-  5. Funil dos anúncios completo?
-  6. As legendas variam em estilo, gancho e CTA, respeitando as opções marcadas? Se duas soarem parecidas, reescreva uma delas.
+${revisao}
 
 ETAPA 7 — CALENDÁRIO EDITORIAL
-Tabela: Data | Pilar | Conteúdo | Formato | Status
-3 posts/semana (seg, qua, sex ou ter, qui, sáb).
-Status padrão: "Aguardando criativo" ou "Aguardando gravação".
+${calendario}
+
+ETAPA 8 — CONFERÊNCIA DE ESCOPO (obrigatória antes de entregar)
+Conte o que você produziu e apresente esta tabela, corrigindo qualquer divergência ANTES de seguir para a entrega final:
+${conferenciaRows}
+  Anúncios: esperado ${pago} | entregue [N]
+Conformidade com as escolhas do usuário:
+${confStyle ? confStyle + '\n' : ''}${confExtra}
+Se qualquer item divergir do esperado, corrija (remova o excedente, complete o que falta ou reescreva) e refaça a conferência ANTES da entrega final.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 REGRAS INEGOCIÁVEIS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+0. ESCOPO FECHADO — produza apenas o que o bloco ESCOPO DA ENTREGA autoriza: nada a mais, nada de formato não listado, nenhuma peça extra
 1. Nunca genérico — conteúdo específico para este cliente
-2. Protagonista humano sempre presente em autoridade e reels
+2. Protagonista humano sempre presente em autoridade e reels (quando reels fizerem parte do escopo)
 3. CTA em todo post — direto e alinhado ao pilar
 4. Instrução para designer obrigatória — o designer não adivinha
 5. Orgânico e pago coerentes — mesma narrativa de marca
 6. Tom de voz respeitado — nunca imponha estilo externo
-7. Formato serve o conteúdo — carrossel é escolha, não padrão
+7. Formato serve o conteúdo dentro dos formatos permitidos — carrossel é escolha, não padrão
 8. Variedade de legendas — alterne estilos, ganchos e CTAs; nunca a mesma estrutura em posts seguidos
+9. FIDELIDADE — as escolhas do usuário (quantidades, formatos, estilos marcados, temas, observações) são ordens, não sugestões; nunca substitua, ignore ou amplie por iniciativa própria
+10. TEMAS A DIRECIONAR e OBSERVAÇÕES ESPECÍFICAS DO CLIENTE (quando preenchidos) são obrigatórios e têm prioridade sobre qualquer criatividade sua; releia-os antes de cada etapa
+11. Na dúvida sobre o que entregar, siga o escopo literalmente e registre a dúvida em "Alertas" — não decida por conta própria ampliar a entrega
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ENTREGA FINAL
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Ao concluir, apresente RESUMO EXECUTIVO:
+Ao concluir, apresente RESUMO EXECUTIVO (e nada além dele):
   → Total de posts orgânicos + distribuição de formatos
-  → Total de anúncios + distribuição por funil
-  → Os 3 posts de maior potencial de engajamento e por quê
-  → Os 2 anúncios de maior potencial de conversão e por quê
-  → Alertas ou recomendações estratégicas (máximo 3)`;
+  → Total de anúncios${pagoNum > 0 ? ' + distribuição por funil' : ''}
+  → Os ${Math.min(3, Math.max(orgNum, 1))} posts de maior potencial de engajamento e por quê${orgNum === 0 ? ' (não se aplica se não houver posts orgânicos)' : ''}
+  → ${pagoNum > 0 ? `Os ${Math.min(2, pagoNum)} anúncios de maior potencial de conversão e por quê` : 'Anúncios: não se aplica (0 solicitados)'}
+  → Alertas ou recomendações estratégicas (máximo 3) — inclua aqui qualquer sugestão que fuja do escopo, SEM produzi-la`;
 }
 
 function generatePrompt() {
@@ -1300,6 +1433,15 @@ function generatePrompt() {
   if (!nome || !segmento || !mes || !organico || !pago) {
     alert('Preencha pelo menos: Nome, Segmento, Mês, Quantidade de posts orgânicos e pagos.');
     return;
+  }
+
+  if (currentMode === 'manual') {
+    const qs = getFormatQty();
+    const tot = Object.values(qs).reduce((a, b) => a + b, 0);
+    if (tot !== parseInt(organico)) {
+      alert(`O total do mix de formatos (${tot}) precisa ser igual à quantidade de posts orgânicos (${organico}). Ajuste antes de gerar — ou escolha "Deixar a IA decidir".`);
+      return;
+    }
   }
 
   generatedPrompt = buildPromptText(false);
@@ -1437,16 +1579,19 @@ function buildStyleBlock() {
   const lines = STYLE_GROUPS.map(g => {
     const sel = getStyleSelection(g.id);
     return sel.length
-      ? `${g.title}:\n${sel.map(x => '  • ' + x).join('\n')}`
-      : `${g.title}:\n  • Livre — escolha o mais adequado a cada post, variando entre opções diferentes`;
+      ? `${g.title} — SOMENTE ESTAS (${sel.length} marcada${sel.length > 1 ? 's' : ''}):\n${sel.map(x => '  ✓ ' + x).join('\n')}\n  ✗ Qualquer opção deste grupo que não esteja na lista acima é PROIBIDA.`
+      : `${g.title} — nenhuma opção marcada:\n  • Livre: escolha o mais adequado a cada post, variando entre opções diferentes`;
   }).join('\n\n');
 
-  return `Para evitar legendas parecidas entre si, use SOMENTE os estilos marcados abaixo (quando houver marcação) e ALTERNE entre eles. Para cada post, escolha o estilo, o gancho, o CTA e a formatação mais adequados ao tipo de conteúdo, ao pilar, ao formato e ao momento do funil — não repita a mesma combinação em posts consecutivos e distribua o uso de todas as opções marcadas ao longo do mês.
+  return `As marcações abaixo foram feitas pelo usuário e são OBRIGATÓRIAS. Em todo grupo com opções marcadas, use EXCLUSIVAMENTE essas opções: é proibido usar qualquer estilo, gancho, CTA ou formatação que não esteja marcado, mesmo que pareça mais adequado.
+Dentro do que está marcado, alterne conforme o tipo de conteúdo, o pilar, o formato e o momento do funil. Quando a quantidade de posts permitir, use cada opção marcada pelo menos uma vez ao longo da entrega, e não repita a mesma combinação em posts consecutivos.
+Grupos sem nenhuma marcação ficam livres, com variação entre os posts.
 
 ${lines}
 
-Em cada post, indique em uma linha antes da legenda: "Estilo: [tom] | Gancho: [tipo] | CTA: [tipo]".`;
+Em cada post e em cada anúncio, indique em uma linha antes da legenda: "Estilo: [tom] | Gancho: [tipo] | CTA: [tipo]", usando os nomes exatos das opções marcadas.`;
 }
+
 
 // Init
 renderStyleGroups();
