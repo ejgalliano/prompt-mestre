@@ -668,6 +668,18 @@
 
   .file-name { flex: 1; }
 
+  .file-remove {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 11px;
+    padding: 2px 8px;
+    color: var(--red);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .file-remove:hover { background: var(--surface); }
+
   .alert {
     padding: 12px 16px;
     border-radius: 8px;
@@ -1062,13 +1074,44 @@ async function handleFileUpload(input, key, type) {
       tag.textContent = '✓ anexado';
     }
     alertBox.classList.remove('show');
+    let rm = document.getElementById('rm-' + key);
+    if (!rm) {
+      rm = document.createElement('button');
+      rm.type = 'button';
+      rm.id = 'rm-' + key;
+      rm.className = 'file-remove';
+      rm.textContent = '✕ remover';
+      rm.onclick = (e) => removeFile(e, key);
+      input.parentNode.appendChild(rm);
+    }
+    rm.style.display = '';
     updatePreview();
   } catch (err) {
     nameLabel.textContent = baseLabel;
     alertBox.classList.add('show');
     alertBox.textContent = `⚠️ Não foi possível ler o arquivo "${file.name}". Tente novamente ou use um .txt. (${err.message})`;
     uploadedFiles[key] = null;
+    input.value = '';
   }
+}
+
+function removeFile(ev, key) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  const input = document.getElementById('file-' + key);
+  if (input) input.value = '';
+  uploadedFiles[key] = null;
+  const nameLabel = document.getElementById('file-name-' + key);
+  if (nameLabel) nameLabel.textContent = nameLabel.textContent.split(' — ')[0];
+  const tag = document.getElementById('tag-' + key);
+  if (tag) {
+    tag.className = 'status-tag tag-optional';
+    tag.textContent = 'recomendado';
+  }
+  const rm = document.getElementById('rm-' + key);
+  if (rm) rm.style.display = 'none';
+  document.getElementById('alert-upload').classList.remove('show');
+  updatePreview();
 }
 
 function selectMode(mode, el) {
