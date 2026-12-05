@@ -1228,7 +1228,7 @@ ${obsRaw ? `\nOBSERVAÇÕES ESPECÍFICAS DO CLIENTE: são obrigatórias. Toda re
     ? 'NÃO SE APLICA (0 posts orgânicos). Pule esta etapa.'
     : `Gere 30 temas alinhados com as dores e desejos das personas. Este é um mapeamento interno de ideias: os 30 temas NÃO são posts a produzir.
 Tabela: Nº | Pilar | Tema | Formato sugerido (use SOMENTE: ${allowedNames})
-Selecione os ${organico} melhores para compor o mês, justificando a seleção.${temasRaw ? ` Os temas de TEMAS A DIRECIONAR entram obrigatoriamente na seleção, antes de qualquer outro; complete o restante com os melhores do mapeamento. Mostre uma tabela "Tema indicado pelo usuário → post em que entrou".` : ''}${obsRaw ? ' Nenhum tema selecionado pode violar as OBSERVAÇÕES ESPECÍFICAS DO CLIENTE.' : ''}${currentMode === 'manual' ? `
+Selecione os ${organico} melhores para compor o mês, justificando a seleção. Considere o histórico da ETAPA 0: tema já usado só pode repetir com ângulo, gancho e exemplos novos.${temasRaw ? ` Os temas de TEMAS A DIRECIONAR entram obrigatoriamente na seleção, antes de qualquer outro; complete o restante com os melhores do mapeamento. Mostre uma tabela "Tema indicado pelo usuário → post em que entrou".` : ''}${obsRaw ? ' Nenhum tema selecionado pode violar as OBSERVAÇÕES ESPECÍFICAS DO CLIENTE.' : ''}${currentMode === 'manual' ? `
 A seleção deve respeitar a distribuição exata do ESCOPO DA ENTREGA: ${allowed.map(f => `${q[f.key]} ${f.label}`).join(', ')}.` : ''}`;
 
   // ----- ETAPA 4 -----
@@ -1276,7 +1276,8 @@ ${funilRule}${obsRaw ? '\nOs anúncios também devem respeitar integralmente as 
   6. As legendas variam em estilo, gancho e CTA, respeitando as opções marcadas? Se duas soarem parecidas, reescreva uma delas.
   7. Algum item foge do ESCOPO DA ENTREGA (quantidade, formato ou peça não pedida)? Se sim, REMOVA.
   8. Algum estilo, gancho, CTA ou formatação usado não está entre as opções marcadas? Se sim, REESCREVA com uma opção marcada.
-  9. Alguma restrição das Observações ou algum Tema a direcionar foi desrespeitado? Se sim, CORRIJA.`;
+  9. Alguma restrição das Observações ou algum Tema a direcionar foi desrespeitado? Se sim, CORRIJA.
+10. Alguma legenda é igual ou muito parecida com uma do histórico (Etapa 0) ou com outra deste plano? Se sim, REESCREVA com outro ângulo, gancho e exemplos.`;
 
   // ----- ETAPA 7 -----
   const totalItens = (orgNum + pagoNum) || '[QTDE]';
@@ -1296,10 +1297,20 @@ Status padrão: "Aguardando criativo" ou "Aguardando gravação".${obsRaw ? '\nU
   const confExtra = [
     obsRaw ? '  Observações específicas respeitadas (nenhuma restrição violada)? [sim/não]' : null,
     temasRaw ? '  Temas a direcionar contemplados? [lista dos temas e em qual post cada um entrou; quais ficaram de fora]' : null,
+' Histórico do cliente lido (Etapa 0)? [sim/não] | planos e posts anteriores encontrados: [N] | legendas iguais ou muito parecidas: [N — se > 0, reescreva]',
     '  Algum dado não fornecido foi inventado? [sim/não — se sim, remova]'
   ].filter(Boolean).join('\n');
 
-  return `Você é um estrategista sênior de conteúdo para redes sociais especializado em marketing digital para empresas B2C e B2B de médio e alto padrão. Seu trabalho é produzir conteúdo estratégico completo, pronto para execução por um designer, com base nos documentos do cliente fornecidos — e SOMENTE o que foi solicitado neste prompt.
+  const historico = `ETAPA 0 — HISTÓRICO DO CLIENTE (ESTOQUE DE CONTEÚDO) — FAÇA ANTES DA ETAPA 1
+A Etapa 0, o Capítulo 0 e a gravação no Drive fazem parte do processo e NÃO contam como peças extras do escopo.
+0.1 Localizar a pasta do cliente: use o conector do Google Drive para listar as subpastas de “Registro de Conteúdo Orgânico” (ID 10quLoV3E-EW2poj9bsv5J2DsEGK6pUAB) e encontrar a pasta de ${nome} pelo nome, ignorando maiúsculas, acentos e “Ltda”. Se houver mais de uma pasta possível, PARE e mostre as opções para o usuário escolher. Se não existir nenhuma, crie uma pasta com o nome do cliente em maiúsculas e registre que este é o primeiro plano.
+0.2 Ler o histórico: abra primeiro o índice mais recente na pasta (arquivo “… - Indice de Conteudo - atualizado AAAA-MM-DD”, com as colunas ID, Cliente, Lote, Pilar, Tema/Angulo, Formato, Eixo Tom, Hook, CTA, Data Prevista de Publicacao, Status, Legenda completa). Abra os planos .docx anteriores só se o índice não bastar. Planilhas mestras na pasta raiz são apenas referência de leitura. Se o conector do Drive não estiver disponível, avise o usuário, siga sem histórico e registre isso no Capítulo 0.
+0.3 Regra anti-repetição: temas podem se repetir, mas NUNCA legendas iguais ou muito parecidas (abertura, frases, estrutura, exemplos, lista de hashtags). Prefira temas ainda não usados; se repetir um tema, mude ângulo, gancho e exemplos. Nenhuma legenda do novo plano pode ser parecida com outra do histórico nem com outra do próprio plano.
+0.4 CAPÍTULO 0 — Histórico e novidade: será o primeiro capítulo do documento entregue. Explique o que foi encontrado (pasta e arquivos lidos, quantidade de planos e posts anteriores, temas, tons, ganchos e CTAs mais usados, ou “primeiro plano”) e o que foi feito para criar conteúdo novo (temas novos, temas repetidos com novo ângulo, resultado da checagem de legendas).
+0.5 Gravar no Drive ao final: salve o plano na pasta do cliente como “NOME DO CLIENTE - Plano de Conteudo Estrategico - PERIODO - criado AAAA-MM-DD.docx”. Acrescente as novas linhas ao índice existente, com as legendas completas, sem apagar nem sobrescrever linhas ou arquivos anteriores, e atualize a data no nome do índice; se o índice não existir, crie-o. IDs no padrão SIGLA-AAAA-MM-NNN. Nomes de arquivo só com letras, números, espaços e . _ -
+
+`;
+return `Você é um estrategista sênior de conteúdo para redes sociais especializado em marketing digital para empresas B2C e B2B de médio e alto padrão. Seu trabalho é produzir conteúdo estratégico completo, pronto para execução por um designer, com base nos documentos do cliente fornecidos — e SOMENTE o que foi solicitado neste prompt.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 FIDELIDADE ÀS ESCOLHAS DO USUÁRIO — LEIA PRIMEIRO (INEGOCIÁVEL)
@@ -1360,7 +1371,7 @@ Analise todos os documentos anexados (o conteúdo de cada um está incluído aci
 PROCESSO — SIGA ESTA ORDEM, SEM PULAR NEM ACRESCENTAR ETAPAS
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-ETAPA 1 — DIAGNÓSTICO
+${historico}ETAPA 1 — DIAGNÓSTICO
 Leia todos os documentos. Produza:
   1.1 Resumo do negócio (3 a 5 linhas)
   1.2 Tom de voz (tabela: Como falar | Como NÃO falar)
@@ -1415,12 +1426,15 @@ REGRAS INEGOCIÁVEIS
 ENTREGA FINAL
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+Antes de apresentar o resumo, grave o plano e o índice no Drive (ETAPA 0, item 0.5). O documento entregue deve ter o CAPÍTULO 0 — Histórico e novidade como primeiro capítulo.
+
 Ao concluir, apresente RESUMO EXECUTIVO (e nada além dele):
   → Total de posts orgânicos + distribuição de formatos
   → Total de anúncios${pagoNum > 0 ? ' + distribuição por funil' : ''}
   → Os ${Math.min(3, Math.max(orgNum, 1))} posts de maior potencial de engajamento e por quê${orgNum === 0 ? ' (não se aplica se não houver posts orgânicos)' : ''}
   → ${pagoNum > 0 ? `Os ${Math.min(2, pagoNum)} anúncios de maior potencial de conversão e por quê` : 'Anúncios: não se aplica (0 solicitados)'}
-  → Alertas ou recomendações estratégicas (máximo 3) — inclua aqui qualquer sugestão que fuja do escopo, SEM produzi-la`;
+  → Alertas ou recomendações estratégicas (máximo 3) — inclua aqui qualquer sugestão que fuja do escopo, SEM produzi-la
+→ Drive: pasta usada, arquivos gravados (plano e índice) e links`;
 }
 
 function generatePrompt() {
