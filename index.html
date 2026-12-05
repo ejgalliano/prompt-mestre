@@ -1323,7 +1323,7 @@ ${funilRule}${obsRaw ? '\nOs anúncios também devem respeitar integralmente as 
   3. Algum CTA está fraco?
   4. Distribuição de pilares equilibrada?${pagoNum > 0 ? `
   5. Funil dos anúncios coerente com a quantidade pedida?` : ''}
-  6. As legendas variam em estilo, gancho e CTA, respeitando as opções marcadas? Se duas soarem parecidas, reescreva uma delas.
+  6. As legendas variam em estilo, gancho e CTA, respeitando as opções marcadas? Compare TODAS as legendas entre si: são parecidas se tiverem a mesma abertura, a mesma estrutura de parágrafos, o mesmo fecho ou muitas palavras principais em comum. Confira também se as primeiras linhas e os blocos de hashtags são todos diferentes. Se houver qualquer par parecido, REESCREVA uma das duas com outro gancho permitido, outra ordem de ideias e outro fecho.
   7. Algum item foge do ESCOPO DA ENTREGA (quantidade, formato ou peça não pedida)? Se sim, REMOVA.
   8. Algum estilo, gancho, CTA ou formatação usado não está entre as opções marcadas? Se sim, REESCREVA com uma opção marcada.
   9. Alguma restrição das Observações ou algum Tema a direcionar foi desrespeitado? Se sim, CORRIJA.${useHist ? '\n10. Alguma legenda é igual ou muito parecida com uma do histórico (Etapa 0) ou com outra deste plano? Se sim, REESCREVA com outro ângulo, gancho e exemplos.' : ''}`;
@@ -1347,6 +1347,7 @@ Status padrão: "Aguardando criativo" ou "Aguardando gravação".${obsRaw ? '\nU
     obsRaw ? '  Observações específicas respeitadas (nenhuma restrição violada)? [sim/não]' : null,
     temasRaw ? '  Temas a direcionar contemplados? [lista dos temas e em qual post cada um entrou; quais ficaram de fora]' : null,
 useHist ? ' Histórico do cliente lido (Etapa 0)? [sim/não] | planos e posts anteriores encontrados: [N] | legendas iguais ou muito parecidas: [N — se > 0, reescreva]' : null,
+    '  Legendas repetidas ou muito parecidas entre si (abertura, estrutura, fecho ou hashtags)? [sim/não — se sim, reescreva e confira de novo antes da entrega]',
     '  Algum dado não fornecido foi inventado? [sim/não — se sim, remova]'
   ].filter(Boolean).join('\n');
 
