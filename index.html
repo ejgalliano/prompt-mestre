@@ -1174,6 +1174,7 @@ function updatePreview() {
 }
 
 function buildPromptText(preview = false) {
+  const useHist = !document.getElementById('use-hist') || document.getElementById('use-hist').checked;
   const nome = document.getElementById('nome').value || '[NOME DO CLIENTE]';
   const segmento = document.getElementById('segmento').value || '[SEGMENTO]';
   const instagram = document.getElementById('instagram').value || 'Não fornecido';
@@ -1306,7 +1307,6 @@ useHist ? ' Histórico do cliente lido (Etapa 0)? [sim/não] | planos e posts an
     '  Algum dado não fornecido foi inventado? [sim/não — se sim, remova]'
   ].filter(Boolean).join('\n');
 
-  const useHist = !document.getElementById('use-hist') || document.getElementById('use-hist').checked;
   const historico = !useHist ? '' : `ETAPA 0 — HISTÓRICO DO CLIENTE (ESTOQUE DE CONTEÚDO) — FAÇA ANTES DA ETAPA 1
 A Etapa 0, o Capítulo 0 e a gravação no Drive fazem parte do processo e NÃO contam como peças extras do escopo.
 0.1 Localizar a pasta do cliente: use o conector do Google Drive para listar as subpastas de “Registro de Conteúdo Orgânico” (ID 10quLoV3E-EW2poj9bsv5J2DsEGK6pUAB) e encontrar a pasta de ${nome} pelo nome, ignorando maiúsculas, acentos e “Ltda”. Se houver mais de uma pasta possível, PARE e mostre as opções para o usuário escolher. Se não existir nenhuma, crie uma pasta com o nome do cliente em maiúsculas e registre que este é o primeiro plano.
